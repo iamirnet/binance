@@ -26,6 +26,23 @@ class Spot extends Client implements Market, Trader
     const URL_TEST = 'https://testnet.binance.vision';
 
     /**
+     * The base url Binance publishes for public market data alone.
+     */
+    const URL_DATA = 'https://data-api.binance.vision';
+
+    /**
+     * The hosts that answer the same spot data. Binance offers them for
+     * performance, and says to try another when one is slow.
+     */
+    const URL_ALTERNATES = [
+        'https://api-gcp.binance.com',
+        'https://api1.binance.com',
+        'https://api2.binance.com',
+        'https://api3.binance.com',
+        'https://api4.binance.com',
+    ];
+
+    /**
      * The spot section reads the clock with time().
      */
     const TIME_METHOD = 'time';

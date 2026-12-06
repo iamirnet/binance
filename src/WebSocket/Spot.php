@@ -21,6 +21,13 @@ class Spot extends Client
     const URL_TEST = 'wss://stream.testnet.binance.vision/ws';
 
     /**
+     * The endpoint Binance publishes for market data alone. Subscribing to
+     * a user data stream there is not possible, which is the point: nothing
+     * of the account can leak through a connection that cannot carry it.
+     */
+    const URL_DATA = 'wss://data-stream.binance.vision/ws';
+
+    /**
      * Opens a local order book for a symbol and keeps it up to date from the
      * incremental depth stream.
      *

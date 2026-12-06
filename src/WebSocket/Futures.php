@@ -16,6 +16,12 @@ class Futures extends Client
     const URL_TEST = 'wss://stream.binancefuture.com/ws';
 
     /**
+     * The futures section has one market endpoint: Binance publishes no
+     * market-data-only url for it.
+     */
+    const URL_DATA = '';
+
+    /**
      * Subscribes to the mark price and the funding rate of a contract.
      *
      * @param string $symbol The contract, e.g. 'BTCUSDT'.

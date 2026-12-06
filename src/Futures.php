@@ -28,6 +28,13 @@ class Futures extends Client implements Market, Trader
     const URL_TEST = 'https://testnet.binancefuture.com';
 
     /**
+     * The futures section has one host: Binance publishes no market-data-only
+     * url and no alternates for it.
+     */
+    const URL_DATA = '';
+    const URL_ALTERNATES = [];
+
+    /**
      * The futures section names both of these differently from the spot one.
      */
     const PING_METHOD = 'testConnectivity';

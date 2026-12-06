@@ -204,4 +204,32 @@ $check($event['pre_update_id'] === '10' && $event['last_update_id'] === '12', 'a
 $check($event['bids'] === [['1', '2']] && $event['asks'] === [['3', '4']], 'the sides are translated too');
 $check($translate(['lastUpdateId' => 99, 'bids' => [], 'asks' => []])['update_id'] === '99', 'a snapshot is translated too');
 
+// ---- the public market data endpoints
+$check(Spot::URL_DATA === 'https://data-api.binance.vision', 'the spot section knows the market data url');
+$check(SpotStream::URL_DATA === 'wss://data-stream.binance.vision/ws', 'the spot stream knows the market data url');
+$check(Futures::URL_DATA === '' && FuturesStream::URL_DATA === '', 'the futures section has no market data url of its own');
+$check((new Spot(null, null, ['public' => true]))->url() === 'https://data-api.binance.vision', 'public mode uses the market data url');
+$check((new Spot(null, null, ['public' => true, 'testnet' => true]))->url() === 'https://testnet.binance.vision', 'the testnet wins over public mode');
+$check((new Futures(null, null, ['public' => true]))->url() === 'https://fapi.binance.com', 'public mode changes nothing where there is no such url');
+
+$stream = new SpotStream(['public' => true]);
+$check($stream->url === 'wss://data-stream.binance.vision/ws', 'the stream in public mode uses the market data endpoint');
+$check($stream->backup === 'wss://stream.binance.com:443/ws', 'its backup is the main stream');
+
+$urls = Spot::urls();
+$check($urls[0] === 'https://api.binance.com' && in_array('https://api4.binance.com', $urls, true), 'the spot alternates are listed');
+$check(in_array('https://data-api.binance.vision', $urls, true) && count($urls) === 7, 'the market data url is one of the alternates');
+$check(Futures::urls() === ['https://fapi.binance.com'], 'the futures section has one url');
+$rotating = new Spot();
+$rotating->on_alternate();
+$check($rotating->url === 'https://api-gcp.binance.com', 'on_alternate moves to the next url');
+$rotating->url = 'https://data-api.binance.vision';
+$rotating->on_alternate();
+$check($rotating->url === 'https://api.binance.com', 'on_alternate wraps round');
+
+$refused = (new Spot('key', 'secret', ['public' => true]))->balance();
+$check($refused['status'] === false && (int)$refused['code'] === -1002, 'a signed call on the market data url is refused');
+$check(strpos($refused['message'], 'public data only') !== false, 'and it says why');
+$check((new Spot('key', 'secret', ['public' => true]))->price('BTCUSDT')['code'] !== -1002, 'a public call in public mode is allowed');
+
 echo "ok: {$checks} checks passed" . PHP_EOL;

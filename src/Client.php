@@ -28,10 +28,14 @@ abstract class Client extends Connector
     const EXCEPTION = BinanceException::class;
 
     /**
-     * The base url of the section, and the one of its testnet.
+     * The base urls of the section: the one it uses, its testnet, the
+     * market-data-only one Binance publishes for public data, and the
+     * alternates it offers for the same data.
      */
     const URL = '';
     const URL_TEST = '';
+    const URL_DATA = '';
+    const URL_ALTERNATES = [];
 
     /**
      * @var string|null The base url requests go to; the section's own when null.
@@ -42,6 +46,13 @@ abstract class Client extends Connector
      * @var bool Whether to talk to the testnet instead of the live exchange.
      */
     public $testnet = false;
+
+    /**
+     * @var bool Whether to use the market-data-only base url, where the
+     *           section has one. Those hosts serve public data and nothing
+     *           else, so a signed call is refused before it is sent.
+     */
+    public $public = false;
 
     /**
      * @var int How many times the SDK retries a request that failed on the
@@ -104,7 +115,72 @@ abstract class Client extends Connector
     {
         if ($this->url)
             return $this->url;
-        return $this->testnet && static::URL_TEST ? static::URL_TEST : static::URL;
+        if ($this->testnet && static::URL_TEST)
+            return static::URL_TEST;
+        if ($this->public && static::URL_DATA)
+            return static::URL_DATA;
+        return static::URL;
+    }
+
+    /**
+     * The base urls this section can be reached at, the market-data-only one
+     * included. Binance answers the same public data on all of them and
+     * suggests trying another when one is slow.
+     *
+     * @return array
+     */
+    public static function urls(): array
+    {
+        $urls = array_merge([static::URL], static::URL_ALTERNATES);
+        if (static::URL_DATA)
+            $urls[] = static::URL_DATA;
+        return array_values(array_unique(array_filter($urls)));
+    }
+
+    /**
+     * Moves to the next base url of the section, wrapping round at the end.
+     * Useful when one host answers slowly: the data is the same.
+     *
+     * @return $this
+     */
+    public function on_alternate()
+    {
+        $urls = static::urls();
+        if (count($urls) < 2)
+            return $this;
+        $current = array_search($this->url(), $urls, true);
+        $this->url = $urls[(($current === false ? 0 : $current) + 1) % count($urls)];
+        return $this->reset();
+    }
+
+    /**
+     * Tries every base url of the section and keeps the one that answered
+     * fastest, so later calls go to it.
+     *
+     * @return array ['url' => string|null, 'times' => array] the url chosen
+     *               and how long each one took, in seconds; a url that
+     *               failed is left out of the times.
+     */
+    public function fastest(): array
+    {
+        $times = [];
+        $keep = $this->url;
+        foreach (static::urls() as $url) {
+            $this->url = $url;
+            $this->reset();
+            $started = microtime(true);
+            $response = $this->ping();
+            if ($response['status'])
+                $times[$url] = round(microtime(true) - $started, 3);
+        }
+        $this->url = $keep;
+        $this->reset();
+        if (!$times)
+            return ['url' => null, 'times' => []];
+        asort($times);
+        $this->url = (string)array_key_first($times);
+        $this->reset();
+        return ['url' => $this->url, 'times' => $times];
     }
 
     /**
@@ -240,6 +316,8 @@ abstract class Client extends Connector
     {
         if ($auth === static::AUTH_NONE)
             return null;
+        if ($this->public && static::URL_DATA && $this->url() === static::URL_DATA)
+            return [-1002, 'The market data base url serves public data only; use the main one for a signed call.'];
         if (!$this->key)
             return [-2015, Codes::message(-2015) ?: 'The request requires an API key.'];
         if ($auth === static::AUTH_SIGNED && !$this->secret)

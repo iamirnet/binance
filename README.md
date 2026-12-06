@@ -99,6 +99,46 @@ arrays, so the payload reads the same as any other exchange's.
 read the table. Set `$client->throw = true` to get a `BinanceException`
 instead of a failed response.
 
+## Public data has its own addresses
+
+Binance serves public market data from hosts of its own, and the spot
+section has several. They are all in the package, so nothing has to be
+typed by hand:
+
+| | Spot | USD-M futures |
+|---|---|---|
+| REST | `https://api.binance.com` | `https://fapi.binance.com` |
+| REST, market data only | `https://data-api.binance.vision` | none |
+| REST, alternates | `api-gcp`, `api1` ... `api4` | none |
+| REST, testnet | `https://testnet.binance.vision` | `https://testnet.binancefuture.com` |
+| Stream | `wss://stream.binance.com:443/ws`, and `:9443` as the backup | `wss://fstream.binance.com/ws` |
+| Stream, market data only | `wss://data-stream.binance.vision/ws` | none |
+| Stream, testnet | `wss://stream.testnet.binance.vision/ws` | `wss://stream.binancefuture.com/ws` |
+
+`'public' => true` moves a connector, or a stream, onto the market-data-only
+address:
+
+```php
+$prices = i_binance_spot(null, null, ['public' => true]);        // data-api.binance.vision
+$feed = i_binance_spot_ws(['public' => true]);                   // data-stream.binance.vision
+```
+
+Those hosts carry nothing of the account - no user data stream reaches that
+websocket - so a signed call on one is refused before it is sent, with
+`-1002` and a message that says why. The stream keeps the main endpoint as
+its backup, so a reconnect still finds the data.
+
+The spot alternates answer the same data and exist for performance:
+
+```php
+Spot::urls();          // every base url of the section, in order
+$spot->on_alternate(); // move to the next one
+$spot->fastest();      // ping them all, keep the quickest, report the timings
+```
+
+The futures section has one host for each: Binance publishes neither a
+market-data-only url nor alternates for it.
+
 ## Settings
 
 ```php
@@ -177,13 +217,20 @@ every other exchange.
 - Verified against the live exchange: spot and futures REST, the spot stream
   (trade, kline, ticker and incremental depth) and the order book kept from
   it.
-- `fstream.binance.com` accepts the connection and acknowledges a
-  `SUBSCRIBE`, but sends no market data from every network - `fapi` REST can
-  answer from a host whose futures stream stays silent. If the futures
-  stream is quiet while the acknowledgement arrives, that is the network, not
-  the connector.
+- `fstream.binance.com` does not deliver every stream from every network.
+  From one host its depth stream arrived while `aggTrade`, `kline` and
+  `markPrice` stayed silent, through both the raw and the combined path,
+  with the subscription acknowledged each time; the same subscriptions on
+  the spot stream delivered normally. If a futures stream is quiet while the
+  acknowledgement arrives, that is the network, not the connector.
 - A network that inspects TLS makes the SDK fail with cURL error 60. Set
   `verify` to false, or to your CA bundle.
+- Both stream hosts accept `permessage-deflate`, which the shared websocket
+  client offers: the payloads arrive compressed and about a fifth more of
+  them get through the same window.
+- Measured from one host: every spot REST address answered, `api-gcp` did
+  not, and `data-api.binance.vision` did. Try `fastest()` rather than
+  assuming.
 
 ## Self-check
 

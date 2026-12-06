@@ -39,9 +39,17 @@ abstract class Client extends Stream
     public $id = 0;
 
     /**
-     * The endpoints of the section's testnet.
+     * The endpoints of the section: its testnet, and the market-data-only
+     * one where the section has one.
      */
     const URL_TEST = '';
+    const URL_DATA = '';
+
+    /**
+     * @var bool Whether to use the market-data-only endpoint, where the
+     *           section has one. No user data stream is served there.
+     */
+    public $public = false;
 
     /**
      * @param array $config Any public property of the stream, by name.
@@ -52,6 +60,9 @@ abstract class Client extends Stream
         if ($this->testnet && static::URL_TEST && $this->url === static::URL) {
             $this->url = static::URL_TEST;
             $this->backup = '';
+        } elseif ($this->public && static::URL_DATA && $this->url === static::URL) {
+            $this->url = static::URL_DATA;
+            $this->backup = static::URL;
         }
     }
 
