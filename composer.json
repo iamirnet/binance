@@ -1,0 +1,56 @@
+{
+    "name": "iamirnet/binance",
+    "description": "A PHP connector for Binance spot and USD-M futures on the official SDK, with one standard response shape",
+    "keywords": [
+        "binance",
+        "exchange",
+        "api",
+        "rest",
+        "websocket",
+        "spot",
+        "futures"
+    ],
+    "homepage": "https://php.iamir.net/packages/binance",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "iamirnet",
+            "email": "me@iamir.net",
+            "homepage": "https://iamir.net",
+            "role": "Developer"
+        }
+    ],
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../exchange-connector",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "../curl",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "iAmirNet\\Binance\\": "src/"
+        },
+        "files": [
+            "src/helpers.php"
+        ]
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": "^8.1",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "binance/binance-connector-php": "^9.0",
+        "iamirnet/exchange-connector": "*"
+    }
+}
